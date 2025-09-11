@@ -78,11 +78,14 @@ use warnings;
 use Role::Basic 'with';
 with "RT::Record::Role::ObjectContent" => { -rename   => { SetContent => '_SetContent', Content => '_Content', ContentObj => '_ContentObj' } };
 
-use vars qw( %_BriefDescriptions $PreferredContentType @TxnTypeShortList );
+use vars qw( %_BriefDescriptions $PreferredContentType @TxnTypeShortList @TxnTypeAssetList );
 
 # Default list of common transaction types for short filter lists
 @TxnTypeShortList = qw(Create Correspond Comment CommentEmailRecord Status Set EmailRecord CustomField Take Untake);
 push @TxnTypeShortList, 'Forward Ticket', 'Forward Transaction';
+
+# Default list of transaction types for asset filter lists
+@TxnTypeAssetList = qw(Create Status Set CustomField);
 
 use RT::Attachments;
 use RT::Scrips;
@@ -1743,6 +1746,7 @@ By default, it returns all transaction types, which is a long list.
 Optional parameters:
 
 ShortList => 1   # Return only the most common transaction types
+AssetList => 1   # Return transaction types appropriate for assets
 
 =cut
 
@@ -1750,6 +1754,7 @@ sub GetTransactionTypes {
     my $self = shift;
     my %args = (
         ShortList => 0,
+        AssetList => 0,
         @_
     );
 
@@ -1761,6 +1766,9 @@ sub GetTransactionTypes {
     if ($args{ShortList}) {
         # Return only the most common transaction types from package variable
         @types = grep { my $type = $_; grep { $_ eq $type } @TxnTypeShortList } @types;
+    } elsif ($args{AssetList}) {
+        # Return transaction types appropriate for assets from package variable
+        @types = grep { my $type = $_; grep { $_ eq $type } @TxnTypeAssetList } @types;
     }
 
     return sort @types;
