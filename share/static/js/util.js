@@ -27,6 +27,21 @@ function transactionFilterSelectNone(clickedLink, event) {
     return false;
 }
 
+// Close dropdown when form is submitted
+jQuery(document).ready(function() {
+    jQuery(document).on('htmx:afterRequest', '#transaction-filter-form', function(event) {
+        // Close the dropdown after successful form submission
+        var dropdown = jQuery('#transaction-filter-dropdown');
+        if (dropdown.length) {
+            // Use Bootstrap's dropdown hide method
+            var bsDropdown = bootstrap.Dropdown.getInstance(dropdown[0]);
+            if (bsDropdown) {
+                bsDropdown.hide();
+            }
+        }
+    });
+});
+
 function hideshow(id) { return toggleVisibility( id ) }
 function toggleVisibility(id) {
     var e = jQuery('#' + id);
