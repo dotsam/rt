@@ -143,7 +143,16 @@ pageLayout = {
                     modal_copy.setAttribute('id', modal_id);
                     area.closest('.row-container').appendChild(modal_copy);
                     document.querySelector('#' + modal_id + ' form.pagelayout-widget-form').addEventListener('submit', pageLayout.widgetSubmit);
-                    bootstrap.Modal.getOrCreateInstance('#' + modal_id).show();
+
+                    // Initialize History widget if this is a History widget
+                    const widget = source_copy.classList.contains('pagelayout-widget') ? source_copy : source_copy.children[0];
+                    const widgetValue = JSON.parse(widget.getAttribute('data-value'));
+                    if (widgetValue === 'History') {
+                        pageLayout.initializeHistoryWidget(widget);
+                    } else {
+                        // Only show modal automatically for non-History widgets
+                        bootstrap.Modal.getOrCreateInstance('#' + modal_id).show();
+                    }
                 }
             }
 
