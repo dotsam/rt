@@ -163,7 +163,7 @@
           <div class="<% $row->{Class} %>">
             <div class="pagelayout-content w-100 border rounded mt-3">
 %           for my $item ( @{$row->{Elements}} ) {
-              <& SELF:EditWidget, Widget => $item, Index => $i, Groupings => \@groupings, Class => $Class &>
+              <& SELF:EditWidget, Widget => $item, Index => $i, Groupings => \@groupings, Class => $Class, Content => $Content &>
 %             $i++;
 %           }
               <p class="pagelayout-widget-placeholder m-1 p-2 border rounded"><% loc('Place here') %></p>
@@ -176,7 +176,7 @@
 %   } else {
       <div class="pagelayout-content w-100 border rounded mt-3">
 %     for my $item ( @$row ) {
-        <& SELF:EditWidget, Widget => $item, Index => $i, Groupings => \@groupings, Class => $Class &>
+        <& SELF:EditWidget, Widget => $item, Index => $i, Groupings => \@groupings, Class => $Class, Content => $Content &>
 %       $i++;
 %     }
         <p class="pagelayout-widget-placeholder m-1 p-2 border rounded"><% loc('Place here') %></p>
@@ -207,7 +207,7 @@
           <div class="row">
 %         for my $index ( 0 .. $#{$row->{Elements}} ) {
             <div class="<% $row->{Classes}[$index % @{$row->{Classes} }] %>">
-              <& SELF:EditWidget, Widget => $row->{Elements}[$index], Index => $i, Groupings => \@groupings, Class => $Class &>
+              <& SELF:EditWidget, Widget => $row->{Elements}[$index], Index => $i, Groupings => \@groupings, Class => $Class, Content => $Content &>
             </div>
 %           $i++;
 %         }
@@ -355,7 +355,7 @@ $Content => []
 % if ( $Widget =~ /^CustomFieldCustomGroupings\b/ ) {
   <& SELF:EditWidgetCustomFieldCustomGroupings, %ARGS &>
 % } elsif ( $Widget eq 'History' ) {
-  <& SELF:EditWidgetHistory, %ARGS, Class => $Class &>
+  <& SELF:EditWidgetHistory, %ARGS, Class => $Class, Content => $Content &>
 % }
 </div>
 <%INIT>
@@ -373,6 +373,7 @@ $Widget => undef
 $Index => undef
 $Groupings => undef
 $Class => undef
+$Content => undef
 </%ARGS>
 </%METHOD>
 
@@ -484,7 +485,8 @@ $Create => undef
             <& /Elements/TransactionTypeFilterDropdown,
                Object => $Class,
                ShowSelectActions => 0,
-               AllChecked => 1,
+               AllChecked => (scalar keys %selected_types == 0 ? 1 : 0),
+               SelectedTypes => \%selected_types,
                RenderAsDropdown => 1 &>
           </&>
         </div>
@@ -495,9 +497,27 @@ $Create => undef
     </div>
   </div>
 </div>
+<%INIT>
+# Extract current configuration for this History widget from page layout JSON
+my $current_config = {};
+if ( $Content && ref $Content eq 'ARRAY' ) {
+    for my $row ( @$Content ) {
+        if ( ref $row eq 'HASH' && $row->{Configuration} ) {
+            if ( $row->{Configuration}{History} && $row->{Configuration}{History}{TxnTypesFilter} ) {
+                $current_config = $row->{Configuration}{History}{TxnTypesFilter};
+                last;
+            }
+        }
+    }
+}
+
+# Convert array to hash for easier checking
+my %selected_types = map { $_ => 1 } (ref $current_config eq 'ARRAY' ? @$current_config : ());
+</%INIT>
 <%ARGS>
 $Widget => undef
 $Index => undef
 $Class => undef
+$Content => undef
 </%ARGS>
 </%METHOD>

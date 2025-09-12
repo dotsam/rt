@@ -49,6 +49,7 @@
 $Object
 $ShowSelectActions => 1
 $AllChecked => 1
+$SelectedTypes => {}
 $RenderAsDropdown => 0
 </%ARGS>
 <%INIT>
@@ -70,9 +71,10 @@ my $transaction_type_checkboxes = join('', map {
     my $type = $_;
     my $label = loc($type);
     my $id = "txn-type-$type";
+    my $is_checked = $AllChecked || (ref $SelectedTypes eq 'HASH' && $SelectedTypes->{$type});
     qq{<div class="form-check ms-3">} .
     qq{<input class="form-check-input" type="checkbox" name="FilterTxnTypes" value="$type" id="$id"} .
-    ($AllChecked ? ' checked' : '') . qq{>} .
+    ($is_checked ? ' checked' : '') . qq{>} .
     qq{<label class="form-check-label" for="$id">$label</label>} .
     qq{</div>}
 } @transaction_types);

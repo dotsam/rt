@@ -189,7 +189,9 @@ pageLayout = {
         const form = this;
         const modal = form.closest('.pagelayout-widget-modal');
         const widget = document.querySelector('#' + modal.getAttribute('id').replace(/-modal$/, ''));
-        if (JSON.parse(widget.getAttribute('data-value')).match(/^CustomFieldCustomGroupings\b/)) {
+        const widgetValue = JSON.parse(widget.getAttribute('data-value'));
+
+        if (widgetValue.match && widgetValue.match(/^CustomFieldCustomGroupings\b/)) {
             const options = form.querySelector('select[name=Groupings]').options;
             const groupings = Array.from(options).filter((option) => option.selected).map((option) => option.value);
             if (groupings.length) {
@@ -203,6 +205,19 @@ pageLayout = {
             else {
                 widget.setAttribute('data-value', JSON.stringify('CustomFieldCustomGroupings'));
                 widget.querySelector('svg.bi-info')?.classList.add('hidden');
+            }
+        }
+        else if (widgetValue === 'History') {
+            const selectedTypes = [];
+            form.querySelectorAll('input[name="FilterTxnTypes"]:checked').forEach(input => {
+                selectedTypes.push(input.value);
+            });
+
+            // Store the configuration in the widget's data attribute
+            if (selectedTypes.length > 0) {
+                widget.setAttribute('data-history-config', JSON.stringify(selectedTypes));
+            } else {
+                widget.removeAttribute('data-history-config');
             }
         }
         bootstrap.Modal.getInstance(form.closest('.pagelayout-widget-modal')).hide();
@@ -337,14 +352,79 @@ pageLayout = {
                 else {
                     row_content.Elements = widgets;
                 }
+
+                // Check for History widget configurations
+                const historyConfigs = {};
+                let hasConfigurations = false;
+                row.querySelectorAll('.pagelayout-widget').forEach((widget) => {
+                    const widgetValue = JSON.parse(widget.getAttribute('data-value'));
+                    if (widgetValue === 'History' && widget.hasAttribute('data-history-config')) {
+                        const config = JSON.parse(widget.getAttribute('data-history-config'));
+                        if (config && config.length > 0) {
+                            historyConfigs.TxnTypesFilter = config;
+                            hasConfigurations = true;
+                        }
+                    }
+                });
+
+                if (hasConfigurations) {
+                    row_content.Configuration = {
+                        History: historyConfigs
+                    };
+                }
+
                 content.push(row_content);
             }
             else {
+                // For simple layouts, just add each widget to content array
                 row.querySelectorAll('.pagelayout-widget').forEach((elt) => {
                     content.push(JSON.parse(elt.getAttribute('data-value')));
                 });
             }
         });
+
+        // Post-process to merge any History widget configurations into existing structures
+        const historyWidgets = document.querySelectorAll('.pagelayout-widget[data-history-config]');
+        if (historyWidgets.length > 0) {
+            historyWidgets.forEach((widget) => {
+                const widgetValue = JSON.parse(widget.getAttribute('data-value'));
+                if (widgetValue === 'History') {
+                    const config = JSON.parse(widget.getAttribute('data-history-config'));
+                    if (config && config.length > 0) {
+                        // Find the content item that should contain this History widget
+                        for (let i = 0; i < content.length; i++) {
+                            if (typeof content[i] === 'object' && content[i].Elements) {
+                                // Check if this item contains the History widget
+                                let hasHistory = false;
+                                if (Array.isArray(content[i].Elements)) {
+                                    for (const elementGroup of content[i].Elements) {
+                                        if (Array.isArray(elementGroup)) {
+                                            if (elementGroup.includes('History')) {
+                                                hasHistory = true;
+                                                break;
+                                            }
+                                        } else if (elementGroup === 'History') {
+                                            hasHistory = true;
+                                            break;
+                                        }
+                                    }
+                                }
+
+                                if (hasHistory) {
+                                    if (!content[i].Configuration) {
+                                        content[i].Configuration = {};
+                                    }
+                                    content[i].Configuration.History = {
+                                        TxnTypesFilter: config
+                                    };
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
 
         const serialized_content = JSON.stringify(content);
         if (!form.hasAttribute('data-old-value')) {
@@ -426,6 +506,50 @@ pageLayout = {
             }
         }
         return cols;
+    },
+
+    initializeHistoryWidget: function(widget) {
+        // Extract configuration from the current page layout JSON
+        const form = document.querySelector('#pagelayout-form-modify');
+        if (!form) return;
+
+        const contentInput = form.querySelector('input[name=Content]');
+        if (!contentInput || !contentInput.value) return;
+
+        try {
+            const pageLayoutContent = JSON.parse(contentInput.value);
+
+            // Find configuration for History widgets
+            for (const item of pageLayoutContent) {
+                // Handle both row-based layouts and simple widget layouts
+                if (item.Configuration && item.Configuration.History && item.Configuration.History.TxnTypesFilter) {
+                    // Check if this item contains the History widget
+                    let hasHistory = false;
+
+                    // Check in Elements array (row-based layout)
+                    if (Array.isArray(item.Elements)) {
+                        for (const elementGroup of item.Elements) {
+                            if (Array.isArray(elementGroup)) {
+                                if (elementGroup.includes('History')) {
+                                    hasHistory = true;
+                                    break;
+                                }
+                            } else if (elementGroup === 'History') {
+                                hasHistory = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (hasHistory) {
+                        widget.setAttribute('data-history-config', JSON.stringify(item.Configuration.History.TxnTypesFilter));
+                        break;
+                    }
+                }
+            }
+        } catch (e) {
+            // Ignore JSON parsing errors
+        }
     }
 };
 
@@ -507,6 +631,11 @@ htmx.onLoad(function(elt) {
         editor.querySelectorAll('.pagelayout-widget').forEach((elt) => {
             pageLayout.registerDrag(elt);
             elt.querySelector('a.remove').addEventListener('click', pageLayout.deleteWidget);
+
+            // Initialize History widget configurations from existing page layout data
+            if (JSON.parse(elt.getAttribute('data-value')) === 'History') {
+                pageLayout.initializeHistoryWidget(elt);
+            }
         });
 
         editor.querySelectorAll('.pagelayout-row-form select[name=Columns]').forEach((elt) => {
