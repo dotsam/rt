@@ -79,12 +79,30 @@ if (defined $ReverseTxns) {
 # Use the standard asset transactions collection
 $transactions = $AssetObj->Transactions;
 
-# Apply transaction type filter if provided
+# Apply transaction type filter based on priority rules
+my @filter_types;
 if (@FilterTxnTypes) {
+    # Rule 1: Use explicit FilterTxnTypes parameter if provided
+    @filter_types = @FilterTxnTypes;
+}
+else {
+    # Rule 2: Check for page layout configuration
+    my $history_config = GetPageLayoutConfiguration(
+        Object => $AssetObj,
+        Widget => 'History'
+    );
+    if ($history_config && $history_config->{TxnTypesFilter} && @{$history_config->{TxnTypesFilter}}) {
+        @filter_types = @{$history_config->{TxnTypesFilter}};
+    }
+}
+    # Rule 3: If no configuration found, show all transaction types (no filter applied)
+
+# Apply the filter if we have specific types to filter to
+if (@filter_types) {
     $transactions->Limit(
         FIELD    => 'Type',
         OPERATOR => 'IN',
-        VALUE    => \@FilterTxnTypes
+        VALUE    => \@filter_types
     );
 }
 

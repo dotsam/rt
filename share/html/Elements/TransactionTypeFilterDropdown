@@ -66,12 +66,47 @@ if ($Object && ref $Object && $Object->isa('RT::Asset')) {
     @transaction_types = RT::Transaction->GetTransactionTypes(ShortList => 1);
 }
 
+# Determine which types should be checked based on current filtering state
+my %checked_types;
+my @active_filter_types;
+
+# Priority 1: Check if explicit FilterTxnTypes are provided via URL/form parameters
+if ($ARGS{FilterTxnTypes} && ref $ARGS{FilterTxnTypes} eq 'ARRAY') {
+    @active_filter_types = @{$ARGS{FilterTxnTypes}};
+} elsif ($ARGS{FilterTxnTypes}) {
+    @active_filter_types = ($ARGS{FilterTxnTypes});
+}
+
+# Priority 2: If no explicit filter, check for page layout configuration (only for actual objects)
+if (!@active_filter_types && $Object && ref $Object) {
+    my $history_config = GetPageLayoutConfiguration(
+        Object => $Object,
+        Widget => 'History'
+    );
+    if ($history_config && $history_config->{TxnTypesFilter} && @{$history_config->{TxnTypesFilter}}) {
+        @active_filter_types = @{$history_config->{TxnTypesFilter}};
+    }
+}
+
+# Priority 3: Override with SelectedTypes if provided (for modal usage)
+if (ref $SelectedTypes eq 'HASH' && keys %$SelectedTypes) {
+    %checked_types = %$SelectedTypes;
+} elsif (@active_filter_types) {
+    # Use active filter types
+    %checked_types = map { $_ => 1 } @active_filter_types;
+} else {
+    # Default behavior: check based on AllChecked parameter
+    if ($AllChecked) {
+        %checked_types = map { $_ => 1 } @transaction_types;
+    }
+}
+
 # Create the checkboxes for transaction types
 my $transaction_type_checkboxes = join('', map {
     my $type = $_;
     my $label = loc($type);
     my $id = "txn-type-$type";
-    my $is_checked = $AllChecked || (ref $SelectedTypes eq 'HASH' && $SelectedTypes->{$type});
+    my $is_checked = $checked_types{$type};
     qq{<div class="form-check ms-3">} .
     qq{<input class="form-check-input" type="checkbox" name="FilterTxnTypes" value="$type" id="$id"} .
     ($is_checked ? ' checked' : '') . qq{>} .
