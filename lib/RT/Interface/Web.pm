@@ -6514,6 +6514,67 @@ sub GetPageLayout {
     return;
 }
 
+=head2 GetPageLayoutConfiguration Object => $Object, Widget => $Widget, Page => $Page
+
+Retrieves the configuration for a specific widget from the page layout.
+
+Takes an object (Ticket or Asset), a widget name, and optionally a page name.
+Returns the Configuration entry for that widget if found, undef if not found.
+
+Example:
+    my $config = GetPageLayoutConfiguration(
+        Object => $TicketObj,
+        Widget => 'History',
+        Page   => 'Display'  # optional, defaults to 'Display'
+    );
+
+=cut
+
+sub GetPageLayoutConfiguration {
+    my %args = (
+        Object => undef,
+        Widget => undef,
+        Page   => 'Display',
+        @_,
+    );
+
+    return unless $args{Object} && $args{Widget};
+
+    my $layout = GetPageLayout(
+        Object => $args{Object},
+        Page   => $args{Page}
+    );
+
+    return unless $layout && ref $layout eq 'ARRAY';
+
+    # Search through the page layout structure for the widget
+    for my $item (@$layout) {
+        if (ref $item eq 'HASH' && $item->{Configuration}) {
+            # Check if this item contains the target widget
+            if ($item->{Elements} && ref $item->{Elements} eq 'ARRAY') {
+                my $has_widget = 0;
+                for my $element_group (@{$item->{Elements}}) {
+                    if (ref $element_group eq 'ARRAY') {
+                        if (grep { $_ eq $args{Widget} } @$element_group) {
+                            $has_widget = 1;
+                            last;
+                        }
+                    } elsif ($element_group eq $args{Widget}) {
+                        $has_widget = 1;
+                        last;
+                    }
+                }
+
+                if ($has_widget && $item->{Configuration}->{$args{Widget}}) {
+                    return $item->{Configuration}->{$args{Widget}};
+                }
+            }
+        }
+    }
+
+    return;
+}
+
 =head2 GetAvailableWidgets Class => $Class, Page => $Page
 
 Returns a list of available widgets for the given C<$Class> and C<$Page>.
