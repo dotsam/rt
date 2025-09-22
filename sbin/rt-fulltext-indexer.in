@@ -75,11 +75,11 @@ if ( !flock main::DATA, LOCK_EX | LOCK_NB ) {
     exit;
 }
 
-use RT::Interface::CLI qw(Init);
+use RT::Interface::CLI qw(InitMinimal);
 use HTML::Entities;
 
 my %OPT = ( memory => '2M', limit => 0 );
-Init(
+InitMinimal(
     \%OPT,
     "all!",
     "limit=i",
@@ -89,6 +89,10 @@ $OPT{limit} ||= 200;
 
 RT::Interface::CLI->ShowHelp if $OPT{help};
 
+# Load modules needed for full-text indexing on demand
+require RT::Ticket;
+require RT::Attachments;
+require RT::ObjectCustomFieldValues;
 
 my $max_size = RT->Config->Get('MaxFulltextAttachmentSize');
 
