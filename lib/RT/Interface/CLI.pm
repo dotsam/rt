@@ -53,7 +53,7 @@ use warnings;
 use RT::Base;
 
 use base 'Exporter';
-our @EXPORT_OK = qw(CleanEnv GetCurrentUser debug loc Init);
+our @EXPORT_OK = qw(CleanEnv GetCurrentUser debug loc Init InitMinimal);
 
 =head1 NAME
 
@@ -139,6 +139,7 @@ sub loc {
 
 }
 
+
 sub ShowHelp {
     my $self = shift;
     my %args = @_;
@@ -178,6 +179,70 @@ It accepts log levels like C<$StatementLog>:
 =cut
 
 sub Init {
+    my ($hash, $exists) = _ParseCLIArgs(@_);
+    return unless defined $hash;
+
+    _SetupRTEnvironment($hash, $exists);
+
+    # Full RT initialization
+    RT::Init();
+    $RT::Handle->LogSQLStatements(1) if RT->Config->Get('StatementLog');
+
+    $| = 1;
+    return 1;
+}
+
+=head2 InitMinimal
+
+Initialize RT with minimal module loading for CLI operations.
+Skips loading all RT object classes and most initialization to run in
+about half of the memory footprint.
+
+Takes the same arguments as Init().
+
+Example usage:
+
+    use RT::Interface::CLI qw(InitMinimal);
+
+    # Parse command line but use minimal initialization
+    my %OPT;
+    InitMinimal(\%OPT, "id=i");
+
+    # Load modules on demand
+    require RT::Ticket;
+    my $ticket = RT::Ticket->new(RT->SystemUser);
+
+=cut
+
+sub InitMinimal {
+    my ($hash, $exists) = _ParseCLIArgs(@_);
+    return unless defined $hash;
+
+    _SetupRTEnvironment($hash, $exists);
+
+    # Minimal RT initialization - skip RT::InitClasses() and most setup
+    RT->CheckPerlRequirements();
+    RT->ConnectToDatabase();
+    RT->InitSystemObjects();
+    RT->InitLogging();
+    RT->ProcessPreInitMessages();
+
+    # Skip everything else - load on demand only
+
+    $RT::Handle->LogSQLStatements(1) if RT->Config->Get('StatementLog');
+    $| = 1;
+
+    return 1;
+}
+
+=head2 _ParseCLIArgs
+
+Internal helper function to parse command line arguments.
+Returns ($hash, $exists) on success, (undef) on failure.
+
+=cut
+
+sub _ParseCLIArgs {
     require Getopt::Long;
     require Pod::Usage;
 
@@ -232,27 +297,33 @@ sub Init {
     Pod::Usage::pod2usage({ verbose => 2})
           if not $exists{help} and $hash->{help};
 
+    return ($hash, \%exists);
+}
+
+=head2 _SetupRTEnvironment
+
+Internal helper function to setup RT environment (config, logging, etc).
+
+=cut
+
+sub _SetupRTEnvironment {
+    my ($hash, $exists) = @_;
+
     require RT;
     RT->SetCurrentInterface('CLI');
-    RT::LoadConfig();
+    RT->LoadConfig();
 
     if ( $hash->{log} ) {
         RT->Config->Set(LogToSTDERR => $hash->{log});
-    } elsif (not $exists{quiet} and $hash->{quiet}) {
+    } elsif (not $exists->{quiet} and $hash->{quiet}) {
         RT->Config->Set(LogToSTDERR => "error");
-    } elsif (not $exists{verbose} and $hash->{verbose}) {
+    } elsif (not $exists->{verbose} and $hash->{verbose}) {
         RT->Config->Set(LogToSTDERR => "debug");
     } else {
         RT->Config->Set(LogToSTDERR => "warning");
     }
 
     RT->Config->Set( 'StatementLog', $hash->{'statement-log'} ) if defined $hash->{'statement-log'};
-    RT::Init();
-    $RT::Handle->LogSQLStatements(1) if RT->Config->Get('StatementLog');
-
-    $| = 1;
-
-    return $ok;
 }
 
 RT::Base->_ImportOverlays();
