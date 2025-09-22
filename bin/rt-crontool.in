@@ -71,7 +71,19 @@ use RT;
 
 use Getopt::Long;
 
-use RT::Interface::CLI qw(GetCurrentUser Init loc);
+use RT::Interface::CLI qw(GetCurrentUser Init InitMinimal loc);
+
+# Check for --minimal flag before processing
+my $use_minimal = 0;
+my @filtered_argv;
+for my $arg (@ARGV) {
+    if ($arg eq '--minimal') {
+        $use_minimal = 1;
+    } else {
+        push @filtered_argv, $arg;
+    }
+}
+@ARGV = @filtered_argv;
 
 my ( $search, $condition, $actions, $search_arg, $condition_arg, $actions_arg,
      $template, $template_id, $transaction, $transaction_type, $reload_ticket, $verbose,
@@ -95,7 +107,11 @@ my %OPT = (
     "dry-run"            => \$dryrun,
 );
 
-Init( %OPT );
+if ($use_minimal) {
+    InitMinimal( %OPT );
+} else {
+    Init( %OPT );
+}
 
 require RT::Tickets;
 require RT::Template;
@@ -474,6 +490,13 @@ Output status updates to STDOUT
 
 Actions are composed of 2 parts: "Prepare" and "Commit".  C<dry-run>
 skips the "Commit" part.
+
+=item minimal
+
+Use minimal RT initialization to reduce memory usage. Loads only essential
+modules needed for database operations and command execution. In this mode
+you need to require any modules needed in Conditions and Actions, so this
+may require some rework of code that currently runs in normal mode.
 
 =back
 
