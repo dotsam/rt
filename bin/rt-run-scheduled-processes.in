@@ -69,30 +69,21 @@ BEGIN { # BEGIN RT CMD BOILERPLATE
 
 }
 
-# Read in the options
-my %opts;
-use Getopt::Long;
-GetOptions(
+use RT::Interface::CLI qw(InitMinimal);
+
+# Initialize RT with command line options
+my %opts = ( time => 0 );
+InitMinimal(
     \%opts,
-    "help|h", "dryrun", "time=i", "all", "log=s"
+    "help|h",
+    "dryrun",
+    "time=i",
+    "all",
+    "log=s"
 );
 
-if ( $opts{'help'} ) {
-    require Pod::Usage;
-    print Pod::Usage::pod2usage( -verbose => 2 );
-    exit;
-}
-
-require RT;
-require RT::Interface::CLI;
-
-# Load the config file
-RT::LoadConfig();
-
-# adjust logging to the screen according to options
-RT->Config->Set( LogToSTDERR => $opts{log} ) if $opts{log};
-
-RT::Init();
+# Load modules needed for scheduled processes
+require RT::Attributes;
 
 $opts{time} ||= time;
 
