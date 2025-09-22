@@ -66,8 +66,8 @@ BEGIN { # BEGIN RT CMD BOILERPLATE
 
 }
 
-use RT::Interface::CLI qw(Init);
-Init();
+use RT::Interface::CLI qw(InitMinimal);
+InitMinimal();
 
 my $id = shift;
 Pod::Usage::pod2usage({ verbose => 2 }) unless $id;
