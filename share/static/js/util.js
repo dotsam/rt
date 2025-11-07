@@ -1699,11 +1699,34 @@ htmx.onLoad(function(elt) {
 
     // Automatically reveal history widget so anchor links like #txn-586 can work
     elt.querySelector('a.jump-to-unread')?.addEventListener('click', (evt) => {
-        revealHistoryWidget();
+        const widget = document.querySelector('.htmx-load-widget[hx-get$="/Widgets/Display/History"]');
+        if (widget) {
+            // For paginated history, we need to reload widget if the specified txn is not on current page
+            if ( RT.Config.ShowHistory === 'page' && widget.getAttribute('data-hx-revealed') === 'true' ) {
+                const matched = evt.target.getAttribute('href').match(/#(txn-\d+)$/);
+                if ( matched && !document.querySelector('[name="' + matched[1] + '"]') ) {
+                    // Update location first so widget can retrieve the txn id from hash in URL
+                    location.href = evt.target.getAttribute('href');
+                    reloadElement(widget, { "hx-vals": JSON.stringify({ id: (new URLSearchParams(location.search)).get('id') }) });
+                }
+            }
+            else {
+                revealHistoryWidget();
+            }
+        }
     });
 
-    if (window.location.hash.match(/#txn-\d+$/)) {
-        revealHistoryWidget();
+
+    if (window.location.hash) {
+        const hash = window.location.hash;
+        if (hash.match(/#txn-\d+$/)) {
+            revealHistoryWidget();
+        }
+
+        // Automatically scroll to the specified element
+        if (elt.querySelector(hash) || elt.querySelector('[name="' + hash.substring(1) + '"]')) {
+            location.href = location.href;
+        }
     }
 
     expandCalendar(elt);

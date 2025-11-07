@@ -54,7 +54,7 @@ my $Config = {};
 $Config->{$_} = RT->Config->Get( $_, $session{CurrentUser} )
   for qw(rtname WebURL WebPath MessageBoxRichText MessageBoxRichTextHeight
          MaxAttachmentSize WebDefaultStylesheet QuoteSelectedText OldestTransactionsFirst
-         MessageBoxRichTextInitArguments EnableKeyboardShortcuts);
+         MessageBoxRichTextInitArguments EnableKeyboardShortcuts ShowHistory);
 
 # In case the value is string '0', which is true in js if condition.
 $Config->{EnableKeyboardShortcuts} = 0 unless $Config->{EnableKeyboardShortcuts};
