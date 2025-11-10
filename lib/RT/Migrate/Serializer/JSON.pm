@@ -883,7 +883,12 @@ sub WriteFile {
         }
     }
 
-    print { $self->{Filehandle} } $self->JSON->encode(\%output);
+    my $json;
+    eval { $json = $self->JSON->encode(\%output) };
+    if ( $@ ) {
+        RT->Logger->error("Couldn't encode: $@, %output is: " . Data::Dumper::Dumper \%output);
+    }
+    print { $self->{Filehandle} } $json;
 }
 
 RT::Base->_ImportOverlays();
