@@ -60,7 +60,9 @@
   <& Elements/ShowDependencyStatus, Ticket => $TicketObj &>
 </div>
 
-<& /Elements/ShowWidgets, InRow => 0, Object => $TicketObj, Page => 'Display', ARGSRef => \%ARGS, &>
+<div class="unset-fields-container<% $HideUnsetFields ? ' unset-fields-hidden' : '' %>">
+    <& /Elements/ShowWidgets, InRow => 0, Object => $TicketObj, Page => 'Display', ARGSRef => \%ARGS, &>
+</div>
 
 % $m->callback(CallbackName => 'EndOfPage', %ARGS, TicketObj => $TicketObj);
 
