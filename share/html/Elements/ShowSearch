@@ -52,9 +52,9 @@
     icons_ref => \@icon_links,
     hideable => $hideable,
     class => 'fullwidth',
-    htmx_get => RT->Config->Get('WebPath') . ( $session{CurrentUser}->Privileged ? '' : '/SelfService' ) . '/Views/Component/SavedSearch?SavedSearch=' . $SavedSearch . $htmx_query_args,
+    htmx_get => RT->Config->Get('WebPath') . ( $session{CurrentUser}->Privileged ? '' : '/SelfService' ) . '/Views/Component/SavedSearch?' . ($SavedSearch ? "SavedSearch=$SavedSearch" : "sc=" . $ARGS{sc}) . $htmx_query_args,
     htmx_load => $HTMXLoad,
-    htmx_id => 'rt-savedsearch-' . $search->Id,
+    htmx_id => 'rt-savedsearch-' . ($search ? $search->Id : 'shortcode-' . $ARGS{sc}),
 &>
 % if ( $show_display_mode_alert ) {
 <div class="alert alert-info alert-dismissible fade show mt-2 mb-0 py-2 px-3" role="alert">
@@ -67,7 +67,7 @@
   <button type="button" class="btn-close py-2 pe-1 my-1 btn btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 % }
-<& $query_display_component, hideable => $hideable, %$ProcessedSearchArg, ShowNavigation => 0, Class => $class, HasResults => $HasResults, PreferOrderBy => 1, SavedSearchObj => $search &>
+<& $query_display_component, hideable => $hideable, %$ProcessedSearchArg, ShowNavigation => 0, Class => $class, HasResults => $HasResults, PreferOrderBy => 1, $search ? (SavedSearchObj => $search) : (), $ARGS{sc} ? (sc => $ARGS{sc}) : () &>
 % if ( !$m->notes('render-dashboard-email') ) {
   <div class="refresh-text">
     <small class="text-body-secondary"><&|/l&>Last loaded</&> <% $loaded_date->AsString %>.</small>
@@ -92,7 +92,25 @@ my $refresh_seconds;
 my $loaded_date;
 my %event;
 
-if ($SavedSearch) {
+# Support short code (sc) parameter for dynamic searches without SavedSearch
+if ( $ARGS{sc} && !$SavedSearch ) {
+    RT::Interface::Web::ExpandShortenerCode(\%ARGS);
+
+    # Use expanded args directly as SearchArg
+    $SearchArg = {
+        Query   => $ARGS{Query} || '',
+        Format  => $ARGS{Format} || '',
+        OrderBy => $ARGS{OrderBy},
+        Order   => $ARGS{Order},
+        Rows    => $ARGS{Rows},
+        SearchType => 'Ticket',
+    };
+
+    # Set loaded date for display
+    $loaded_date = RT::Date->new( $session{CurrentUser} );
+    $loaded_date->Set( Format => 'Unix', Value => $m->{'rt_base_time'}->[0] );
+}
+elsif ($SavedSearch) {
     $search = RT::SavedSearch->new( $session{'CurrentUser'} );
     $search->Load($SavedSearch);
 
@@ -128,13 +146,6 @@ if ($SavedSearch) {
 
     $SearchArg->{'SavedSearchId'} ||= $SavedSearch;
     $SearchArg->{'SearchType'} = $search->Type;
-
-    if ( my $mode = $Override{SearchDisplayMode} || $SearchArg->{'SearchDisplayMode'} ) {
-        if ( $mode ne 'CollectionList' ) {
-            $query_display_component = '/Search/Elements/' . $mode;
-            $ShowCount = 0;
-        }
-    }
 
     if ( $SearchArg->{SearchType} eq 'TicketTransaction' ) {
         $class = $SearchArg->{Class} = 'RT::Transactions';
@@ -188,6 +199,14 @@ if ($SavedSearch) {
         $refresh_seconds = $SearchArg->{'SearchRefreshInterval'};
     }
 
+}
+
+# Handle display mode for both SavedSearch and short code paths
+if ( my $mode = $Override{SearchDisplayMode} || $SearchArg->{'SearchDisplayMode'} ) {
+    if ( $mode ne 'CollectionList' ) {
+        $query_display_component = '/Search/Elements/' . $mode;
+        $ShowCount = 0;
+    }
 }
 
 # ProcessedSearchArg is a search with overridings, but for link we use
@@ -316,7 +335,7 @@ if ( defined $Override{'SavedSearchSelectedUserName'} ) {
     $htmx_query_args .= "&SavedSearchSelectedUserName=" . $Override{'SavedSearchSelectedUserName'};
 }
 
-my $title = loc(RT::SavedSearch->EscapeDescription($search->Description), $ProcessedSearchArg->{'Rows'});
+my $title = $search ? loc(RT::SavedSearch->EscapeDescription($search->Description), $ProcessedSearchArg->{'Rows'}) : ($ARGS{Title} || loc('Search Results'));
 
 # If the request is a manual reload from clicking the button, don't
 # set the refresh trigger on that link element.
@@ -332,6 +351,9 @@ if ( $m->request_args->{'Reload'} ) {
 
 my @icon_links;
 
+my $search_param = $SavedSearch ? "SavedSearch=$SavedSearch" : "sc=" . ($ARGS{sc} || '');
+my $target_id = $search ? $search->Id : 'shortcode-' . $ARGS{sc};
+
 push @icon_links,
     {
         icon_name    => 'arrow-clockwise',
@@ -339,12 +361,12 @@ push @icon_links,
         icon_href    => '#',
         htmx_get     => RT->Config->Get('WebPath')
         . ( $session{CurrentUser}->Privileged ? '' : '/SelfService' )
-        . '/Views/Component/SavedSearch?SavedSearch='
-        . $SavedSearch
+        . '/Views/Component/SavedSearch?'
+        . $search_param
         . $htmx_query_args
         . '&Reload=1',
-        htmx_target => '#rt-savedsearch-' . $search->Id,
-        htmx_indicator => '#rt-savedsearch-' . $search->Id,
+        htmx_target => '#rt-savedsearch-' . $target_id,
+        htmx_indicator => '#rt-savedsearch-' . $target_id,
     };
 
 # Add info icon for calendar display mode to show date type colors
@@ -370,12 +392,12 @@ if ( $SearchArg && ( $SearchArg->{'SearchType'} // '' ) eq 'Ticket' ) {
                     item_text  => loc('Table'),
                     htmx_get     => RT->Config->Get('WebPath')
                     . ( $session{CurrentUser}->Privileged ? '' : '/SelfService' )
-                    . '/Views/Component/SavedSearch?SavedSearch='
-                    . $SavedSearch
+                    . '/Views/Component/SavedSearch?'
+                    . $search_param
                     . $htmx_query_args
                     . '&SearchDisplayMode=CollectionList',
-                    htmx_target => '#rt-savedsearch-' . $search->Id,
-                    htmx_indicator => '#rt-savedsearch-' . $search->Id,
+                    htmx_target => '#rt-savedsearch-' . $target_id,
+                    htmx_indicator => '#rt-savedsearch-' . $target_id,
                 },
                 {   item_href  => '#',
                     item_id    => '',
@@ -383,12 +405,12 @@ if ( $SearchArg && ( $SearchArg->{'SearchType'} // '' ) eq 'Ticket' ) {
                     item_text  => loc('Calendar'),
                     htmx_get     => RT->Config->Get('WebPath')
                     . ( $session{CurrentUser}->Privileged ? '' : '/SelfService' )
-                    . '/Views/Component/SavedSearch?SavedSearch='
-                    . $SavedSearch
+                    . '/Views/Component/SavedSearch?'
+                    . $search_param
                     . $htmx_query_args
                     . '&SearchDisplayMode=Calendar',
-                    htmx_target => '#rt-savedsearch-' . $search->Id,
-                    htmx_indicator => '#rt-savedsearch-' . $search->Id,
+                    htmx_target => '#rt-savedsearch-' . $target_id,
+                    htmx_indicator => '#rt-savedsearch-' . $target_id,
                 },
             ],
         };
