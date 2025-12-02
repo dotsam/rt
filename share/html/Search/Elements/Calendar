@@ -248,12 +248,16 @@ while ($date <= $end) {
 %           if ( $BaseURL ) {
               action="<% $BaseURL %>">
 %           } else {
+%               my $target_id = $SavedSearchObj ? $SavedSearchObj->Id : 'shortcode-' . $sc;
                   hx-get="/Views/Component/SavedSearch"
-                  hx-target="#rt-savedsearch-<% $SavedSearchObj->Id %>"
+                  hx-target="#rt-savedsearch-<% $target_id %>"
                   hx-trigger="submit">
 % if ($SavedSearchObj && $SavedSearchObj->Id) {
               <input type="hidden" name="SavedSearch" value="<% $SavedSearchObj->Id %>">
+% } elsif ($sc) {
+              <input type="hidden" name="sc" value="<% $sc %>">
 % }
+              <input type="hidden" name="SearchDisplayMode" value="Calendar">
               <input type="hidden" name="Rows" value="<% $RowsPerPage || 10 %>">
 %           }
               <div class="col-auto">
@@ -474,4 +478,5 @@ if ( $m->request_path =~ /Calendar\.html$/ ) {
 <%args>
 $Class => 'RT::Tickets'
 $SavedSearchObj => undef
+$sc => undef
 </%args>
