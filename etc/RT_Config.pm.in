@@ -4662,6 +4662,17 @@ your own styles of link detection.
 
 Set(@Active_MakeClicky, qw(httpurl_overwrite));
 
+=item C<@MakeClickyContentTypes>
+
+MakeClickyContentTypes specifies the types of email content that MakeClicky
+will process. By default, both C<text/plain> and C<text/html> are enabled.
+If you anticipate receiving complex C<text/html> emails with a lot of links,
+consider removing C<text/html> from the list to improve performance.
+
+=cut
+
+Set(@MakeClickyContentTypes, qw(text/plain text/html));
+
 =item C<$QuoteFolding>
 
 Quote folding is the hiding of old replies in transaction history.
